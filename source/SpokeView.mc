@@ -9,6 +9,7 @@ class SpokeView extends WatchUi.WatchFace {
     private var sleeping = false;
     private var data = new SpokeData();
     private var slots = new SpokeSlots();
+    private var gauges = new SpokeGauges();
     private var refreshOnWake = true;
 
     function initialize() {
@@ -19,6 +20,7 @@ class SpokeView extends WatchUi.WatchFace {
         solid = WatchUi.loadResource(Rez.Fonts.SpokeSolid) as Graphics.FontType;
         outline = WatchUi.loadResource(Rez.Fonts.SpokeOutline) as Graphics.FontType;
         slots.layout(dc.getWidth() / 2);
+        gauges.layout(dc.getWidth() / 2);
     }
 
     function onEnterSleep() as Void {
@@ -45,6 +47,7 @@ class SpokeView extends WatchUi.WatchFace {
         dc.clear();
         if (!sleeping) {
             slots.draw(dc, data, AMBER);
+            gauges.draw(dc, data, AMBER);
         }
         drawHours(dc, hour.format(use24 ? "%02d" : "%d"), center, center - gap - height, height);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);

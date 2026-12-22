@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.WatchUi;
 import Toybox.Math;
 
 class SpokeSlots {
@@ -25,8 +26,8 @@ class SpokeSlots {
     private var accent;
     private var slotRadius;
     private var diagonal;
-    private var fonts as Array<Graphics.FontType> = [];
-    private var innerLimit;
+    private var labelFont;
+    private var valueFont;
     private var outerLimit;
 
     function layout(r) as Void {
@@ -34,24 +35,18 @@ class SpokeSlots {
         dividers = [];
         slotRadius = r * 79 / 100;
         diagonal = Math.round(slotRadius / Math.sqrt(2)).toNumber();
-        innerLimit = r * 68 / 100;
-        outerLimit = r * 91 / 100;
+        outerLimit = r - (r * 87 / 1000);
         var inner = r * 70 / 100;
         var outer = r;
-        fonts = [];
+        valueFont = WatchUi.loadResource(Rez.Fonts.SpokeValues) as Graphics.FontType;
+        labelFont = null;
         if (Graphics has :getVectorFont) {
-            var sizes = [115, 100, 90, 80, 70, 60];
-            for (var f = 0; f < sizes.size(); f++) {
-                var font = Graphics.getVectorFont({
-                    :face => "RobotoCondensedBold", :size => r * sizes[f] / 1000
-                });
-                if (font != null) {
-                    fonts.add(font);
-                }
-            }
+            labelFont = Graphics.getVectorFont({
+                :face => "RobotoCondensedBold", :size => r * 70 / 1000
+            });
         }
-        if (fonts.size() == 0) {
-            fonts = [Graphics.FONT_TINY, Graphics.FONT_XTINY];
+        if (labelFont == null) {
+            labelFont = Graphics.FONT_XTINY;
         }
         for (var i = 0; i < POSITIONS.size(); i++) {
             var angle = (i + 0.5) * 2 * Math.PI / POSITIONS.size();
@@ -116,8 +111,7 @@ class SpokeSlots {
     }
 
     private function drawBody(dc, d, x, y) {
-        var color = d.body == null ? GREY :
-            (d.body >= 60 ? accent : (d.body >= 25 ? 0xD6DADE : LOW));
+        var color = SpokeGauges.bodyColor(d.body, accent);
         pair(dc, x, y, "BB", GREY, d.bodyText, color);
     }
 
@@ -126,35 +120,35 @@ class SpokeSlots {
     }
 
     private function pair(dc, x, y, label, labelColor, value, valueColor) {
-        // Stagger diagonal rows along the tangent so both stay in the ring.
-        var dy = radius / 20;
-        var dx = 0;
-        if (x != radius && y != radius) {
-            dx = (x > radius) == (y > radius) ? dy : -dy;
-        }
-        text(dc, x + dx, y - dy, label, labelColor, 1);
-        text(dc, x - dx, y + dy, value, valueColor, 0);
-    }
+        var above = radius * 7 / 100;
+        var below = radius / 40;
+        var labelWidth = (dc.getTextWidthInPixels(label, labelFont) + 1) / 2;
+        var valueWidth = (dc.getTextWidthInPixels(value, valueFont) + 1) / 2;
+        var labelHeight = (dc.getFontHeight(labelFont) + 1) / 2;
+        var valueHeight = (dc.getFontHeight(valueFont) + 1) / 2;
 
-    private function text(dc, x, y, str, color, first) {
-        var dx = x > radius ? x - radius : radius - x;
-        var dy = y > radius ? y - radius : radius - y;
-        if (first >= fonts.size()) {
-            first = 0;
-        }
-        var font = fonts[first];
-        for (var i = first; i < fonts.size(); i++) {
-            font = fonts[i];
-            var w = (dc.getTextWidthInPixels(str, font) + 1) / 2;
-            var h = (dc.getFontHeight(font) + 1) / 2;
-            var nearX = dx > w ? dx - w : 0;
-            var nearY = dy > h ? dy - h : 0;
-            if (nearX * nearX + nearY * nearY >= innerLimit * innerLimit &&
-                    (dx+w)*(dx+w) + (dy+h)*(dy+h) <= outerLimit * outerLimit) {
+        // Move the whole pair radially, one pixel per axis at a time.
+        var diagonalSlot = x != radius && y != radius;
+        var maxShift = diagonalSlot ? radius * 27 / 1000 : radius / 25;
+        var dx = x == radius ? 0 : (x > radius ? -1 : 1);
+        var dy = y == radius ? 0 : (y > radius ? -1 : 1);
+        for (var i = 0; i < maxShift; i++) {
+            if (fits(x, y - above, labelWidth, labelHeight) &&
+                    fits(x, y + below, valueWidth, valueHeight)) {
                 break;
             }
+            x += dx;
+            y += dy;
         }
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, font, str, CENTER);
+        dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y - above, labelFont, label, CENTER);
+        dc.setColor(valueColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y + below, valueFont, value, CENTER);
+    }
+
+    private function fits(x, y, halfWidth, halfHeight) {
+        var dx = (x > radius ? x - radius : radius - x) + halfWidth;
+        var dy = (y > radius ? y - radius : radius - y) + halfHeight;
+        return dx * dx + dy * dy <= outerLimit * outerLimit;
     }
 }

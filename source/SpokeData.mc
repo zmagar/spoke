@@ -15,6 +15,7 @@ class SpokeData {
     var temperature = "--";
     var notifications = 0;
     var stepsText = "--";
+    var stepSegments = 0;
     var battery = null;
     var batteryText = "--";
     var heartText = "--";
@@ -73,6 +74,11 @@ class SpokeData {
 
         var info = ActivityMonitor.getInfo();
         var steps = info == null ? null : info.steps;
+        var goal = info == null ? null : info.stepGoal;
+        stepSegments = 0;
+        if (steps != null && steps > 0 && goal != null && goal > 0) {
+            stepSegments = steps >= goal ? 10 : (steps * 10) / goal;
+        }
         if (steps != lastSteps) {
             lastSteps = steps;
             stepsText = steps == null ? "--" : steps.toString();
