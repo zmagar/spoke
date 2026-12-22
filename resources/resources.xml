@@ -1,0 +1,4 @@
+<resources>
+    <string id="AppName">Spoke</string>
+    <bitmap id="LauncherIcon" filename="spoke.svg"/>
+</resources>
