@@ -1,0 +1,4 @@
+<fonts>
+    <font id="SpokeSolid" filename="solid.fnt" antialias="true"/>
+    <font id="SpokeOutline" filename="outline.fnt" antialias="true"/>
+</fonts>
