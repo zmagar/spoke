@@ -7,6 +7,9 @@ class SpokeView extends WatchUi.WatchFace {
     private var solid;
     private var outline;
     private var sleeping = false;
+    private var data = new SpokeData();
+    private var slots = new SpokeSlots();
+    private var refreshOnWake = true;
 
     function initialize() {
         WatchFace.initialize();
@@ -15,6 +18,7 @@ class SpokeView extends WatchUi.WatchFace {
     function onLayout(dc as Graphics.Dc) as Void {
         solid = WatchUi.loadResource(Rez.Fonts.SpokeSolid) as Graphics.FontType;
         outline = WatchUi.loadResource(Rez.Fonts.SpokeOutline) as Graphics.FontType;
+        slots.layout(dc.getWidth() / 2);
     }
 
     function onEnterSleep() as Void {
@@ -23,11 +27,14 @@ class SpokeView extends WatchUi.WatchFace {
 
     function onExitSleep() as Void {
         sleeping = false;
+        refreshOnWake = true;
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
         var clock = System.getClockTime();
-        var use24 = System.getDeviceSettings().is24Hour;
+        data.refresh(refreshOnWake);
+        refreshOnWake = false;
+        var use24 = data.use24;
         var hour = use24 ? clock.hour : (clock.hour + 11) % 12 + 1;
         var minutes = clock.min.format("%02d");
         var center = dc.getWidth() / 2;
@@ -36,15 +43,19 @@ class SpokeView extends WatchUi.WatchFace {
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        if (!sleeping) {
+            slots.draw(dc, data, AMBER);
+        }
         drawHours(dc, hour.format(use24 ? "%02d" : "%d"), center, center - gap - height, height);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(center, center + gap, outline, minutes, Graphics.TEXT_JUSTIFY_CENTER);
 
         if (!sleeping) {
             var x = center + dc.getTextWidthInPixels(minutes, outline) / 2 + gap;
-            var bottom = center + gap + dc.getFontHeight(outline);
+            // Keep the seconds inside the right gauge's inner edge.
+            var secondsY = center + center / 6;
             dc.setColor(AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, bottom - height / 10, Graphics.FONT_XTINY, clock.sec.format("%02d"),
+            dc.drawText(x, secondsY, Graphics.FONT_XTINY, clock.sec.format("%02d"),
                         Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
