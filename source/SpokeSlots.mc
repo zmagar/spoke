@@ -1,6 +1,5 @@
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.WatchUi;
 import Toybox.Math;
 
 class SpokeSlots {
@@ -26,7 +25,10 @@ class SpokeSlots {
     private var accent;
     private var slotRadius;
     private var diagonal;
-    private var labelFont;
+    private var icons = new SpokeIcons();
+    private var weekdayFont;
+    private var countFont;
+    private var longCountFont;
     private var valueFont;
     private var outerLimit;
 
@@ -38,16 +40,10 @@ class SpokeSlots {
         outerLimit = r - (r * 87 / 1000);
         var inner = r * 70 / 100;
         var outer = r;
-        valueFont = WatchUi.loadResource(Rez.Fonts.SpokeValues) as Graphics.FontType;
-        labelFont = null;
-        if (Graphics has :getVectorFont) {
-            labelFont = Graphics.getVectorFont({
-                :face => "RobotoCondensedBold", :size => r * 70 / 1000
-            });
-        }
-        if (labelFont == null) {
-            labelFont = Graphics.FONT_XTINY;
-        }
+        weekdayFont = font(r * 75 / 1000);
+        valueFont = font(r * 102 / 1000);
+        countFont = font(r * 82 / 1000);
+        longCountFont = font(r * 72 / 1000);
         for (var i = 0; i < POSITIONS.size(); i++) {
             var angle = (i + 0.5) * 2 * Math.PI / POSITIONS.size();
             var dx = Math.sin(angle);
@@ -85,53 +81,81 @@ class SpokeSlots {
         }
     }
 
+    private function font(size) {
+        if (Graphics has :getVectorFont) {
+            var face = Graphics.getVectorFont({ :face => "Swiss721Bold", :size => size });
+            if (face != null) {
+                return face;
+            }
+        }
+        return Graphics.FONT_XTINY;
+    }
+
     private function drawDate(dc, d, x, y) {
-        pair(dc, x, y, d.weekday, GREY, d.day, accent);
+        pair(dc, x, y, :day, GREY, d.day, accent, d.weekday);
     }
 
     private function drawWeather(dc, d, x, y) {
-        pair(dc, x, y, d.weatherLabel, GREY, d.temperature, WHITE);
+        var icon = icons.weather(d.condition, d.nextIsRise);
+        pair(dc, x, y, icon, GREY, d.temperature, WHITE, null);
     }
 
     private function drawNotifications(dc, d, x, y) {
-        pair(dc, x, y, "MSG", d.notifications > 0 ? accent : GREY, d.notifications.toString(), WHITE);
+        pair(dc, x, y, :bell, d.notifications > 0 ? accent : GREY, d.notifications.toString(), WHITE, null);
     }
 
     private function drawSteps(dc, d, x, y) {
-        pair(dc, x, y, "STP", GREY, d.stepsText, WHITE);
+        pair(dc, x, y, Rez.Drawables.Steps, GREY, d.stepsText, WHITE, null);
     }
 
     private function drawBattery(dc, d, x, y) {
         var low = d.battery != null && d.battery < 20;
-        pair(dc, x, y, "BAT", low ? LOW : GREY, d.batteryText, WHITE);
+        pair(dc, x, y, :battery, low ? LOW : GREY, d.batteryText, WHITE, d.battery);
     }
 
     private function drawHeart(dc, d, x, y) {
-        pair(dc, x, y, "HR", GREY, d.heartText, WHITE);
+        pair(dc, x, y, Rez.Drawables.Heart, GREY, d.heartText, WHITE, null);
     }
 
     private function drawBody(dc, d, x, y) {
         var color = SpokeGauges.bodyColor(d.body, accent);
-        pair(dc, x, y, "BB", GREY, d.bodyText, color);
+        pair(dc, x, y, Rez.Drawables.Energy, GREY, d.bodyText, color, null);
     }
 
     private function drawSun(dc, d, x, y) {
-        pair(dc, x, y, d.sunLabel, GREY, d.sunTime, WHITE);
+        var icon = d.nextIsRise == null ? null :
+            (d.nextIsRise ? Rez.Drawables.Sunrise : Rez.Drawables.Sunset);
+        pair(dc, x, y, icon, GREY, d.sunTime, WHITE, null);
     }
 
-    private function pair(dc, x, y, label, labelColor, value, valueColor) {
+    private function pair(dc, x, y, icon, iconColor, value, valueColor, detail) {
+        var half = radius / 20;
         var above = radius * 7 / 100;
-        var below = radius / 40;
-        var labelWidth = (dc.getTextWidthInPixels(label, labelFont) + 1) / 2;
-        var valueWidth = (dc.getTextWidthInPixels(value, valueFont) + 1) / 2;
-        var labelHeight = (dc.getFontHeight(labelFont) + 1) / 2;
-        var valueHeight = (dc.getFontHeight(valueFont) + 1) / 2;
-
-        // Move the whole pair radially, one pixel per axis at a time.
+        var below = radius / 21;
+        if (y < radius && x != radius) {
+            // Keep the upper values clear of the tips of both gauges.
+            above += radius / 200;
+            below -= radius / 200;
+        }
+        var labelWidth = icon == :day ? (dc.getTextWidthInPixels(detail, weekdayFont) + 1) / 2 : half;
+        var labelHeight = icon == :day ? (dc.getFontHeight(weekdayFont) + 1) / 2 : half;
+        var face = valueFont;
         var diagonalSlot = x != radius && y != radius;
         var maxShift = diagonalSlot ? radius * 27 / 1000 : radius / 25;
         var dx = x == radius ? 0 : (x > radius ? -1 : 1);
         var dy = y == radius ? 0 : (y > radius ? -1 : 1);
+
+        // Only integer counts can use the smaller faces. A time like 23:58
+        // has five characters but stays at the regular size.
+        if ((icon == Rez.Drawables.Steps || icon == :bell) && value.length() >= 5) {
+            var innerX = x + dx * maxShift;
+            var innerY = y + dy * maxShift + below;
+            if (!fitsValue(dc, innerX, innerY, value, face)) {
+                face = fitsValue(dc, innerX, innerY, value, countFont) ? countFont : longCountFont;
+            }
+        }
+        var valueWidth = (dc.getTextWidthInPixels(value, face) + 1) / 2;
+        var valueHeight = (dc.getFontHeight(face) + 1) / 2;
         for (var i = 0; i < maxShift; i++) {
             if (fits(x, y - above, labelWidth, labelHeight) &&
                     fits(x, y + below, valueWidth, valueHeight)) {
@@ -140,10 +164,18 @@ class SpokeSlots {
             x += dx;
             y += dy;
         }
-        dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y - above, labelFont, label, CENTER);
+        if (icon == :day) {
+            dc.setColor(iconColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, y - above, weekdayFont, detail, CENTER);
+        } else {
+            icons.draw(dc, icon, x, y - above, half, iconColor, detail);
+        }
         dc.setColor(valueColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y + below, valueFont, value, CENTER);
+        dc.drawText(x, y + below, face, value, CENTER);
+    }
+
+    private function fitsValue(dc, x, y, value, face) {
+        return fits(x, y, (dc.getTextWidthInPixels(value, face) + 1) / 2, (dc.getFontHeight(face) + 1) / 2);
     }
 
     private function fits(x, y, halfWidth, halfHeight) {

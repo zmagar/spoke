@@ -1,0 +1,15 @@
+<drawables>
+    <bitmap id="ClearSun" filename="ClearSun.svg"/>
+    <bitmap id="ClearMoon" filename="ClearMoon.svg"/>
+    <bitmap id="Cloud" filename="Cloud.svg"/>
+    <bitmap id="PartCloud" filename="PartCloud.svg"/>
+    <bitmap id="Snow" filename="Snow.svg"/>
+    <bitmap id="Fog" filename="Fog.svg"/>
+    <bitmap id="Rain" filename="Rain.svg"/>
+    <bitmap id="Storm" filename="Storm.svg"/>
+    <bitmap id="Steps" filename="Steps.svg"/>
+    <bitmap id="Heart" filename="Heart.svg"/>
+    <bitmap id="Energy" filename="Energy.svg"/>
+    <bitmap id="Sunrise" filename="Sunrise.svg"/>
+    <bitmap id="Sunset" filename="Sunset.svg"/>
+</drawables>

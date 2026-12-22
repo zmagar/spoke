@@ -11,7 +11,7 @@ class SpokeData {
     var use24 = true;
     var weekday = "";
     var day = "";
-    var weatherLabel = "WX";
+    var condition = null;
     var temperature = "--";
     var notifications = 0;
     var stepsText = "--";
@@ -21,7 +21,7 @@ class SpokeData {
     var heartText = "--";
     var body = null;
     var bodyText = "--";
-    var sunLabel = "SUN";
+    var nextIsRise = null;
     var sunTime = "--:--";
 
     private var lastSecond = null;
@@ -32,16 +32,6 @@ class SpokeData {
     private var liveAt = null;
     private var lastHistory = null;
     private var bodyOptions = { :period => 1, :order => SensorHistory.ORDER_NEWEST_FIRST };
-
-    // Temporary labels indexed by Weather.Condition.
-    private const CONDITIONS = [
-        "CLR", "PCL", "CLD", "RAIN", "SNOW", "WIND", "TSTM", "MIX", "FOG", "HAZE",
-        "HAIL", "SHW", "TSTM", "WET", "RAIN", "RAIN", "SNOW", "SNOW", "MIX", "MIX",
-        "CLD", "MIX", "PCL", "CLR", "SHW", "SHW", "SHW", "SHW", "TSTM", "MIST",
-        "DUST", "DRZ", "TOR", "SMK", "ICE", "SAND", "SQL", "SAND", "ASH", "HAZE",
-        "FAIR", "HUR", "TS", "SNOW", "MIX", "RAIN", "SNOW", "MIX", "FLRY", "ICE",
-        "SLT", "MIX", "CLD"
-    ];
 
     function refresh(force) as Void {
         var now = Time.now();
@@ -95,15 +85,12 @@ class SpokeData {
     }
 
     private function readWeather(conditions) as Void {
-        weatherLabel = "WX";
+        condition = null;
         temperature = "--";
         if (conditions == null || conditions.temperature == null) {
             return;
         }
-        var code = conditions.condition;
-        if (code != null && code >= 0 && code < CONDITIONS.size()) {
-            weatherLabel = CONDITIONS[code];
-        }
+        condition = conditions.condition;
         var temp = conditions.temperature;
         if (lastUnits == System.UNIT_STATUTE) {
             temp = temp * 1.8 + 32;
@@ -112,28 +99,28 @@ class SpokeData {
     }
 
     private function readSun(conditions, now) as Void {
-        sunLabel = "SUN";
+        nextIsRise = null;
         sunTime = "--:--";
         var location = conditions == null ? null : conditions.observationLocationPosition;
         if (location == null) {
             return;
         }
         var event = Weather.getSunrise(location, now);
-        var label = "RISE";
+        var rise = true;
         if (event == null || event.value() <= now.value()) {
             event = Weather.getSunset(location, now);
-            label = "SET";
+            rise = false;
         }
         if (event != null && event.value() <= now.value()) {
             // Aim near local noon tomorrow, even across a daylight saving change.
             var tomorrow = Time.today().add(new Time.Duration(Gregorian.SECONDS_PER_DAY * 3 / 2));
             event = Weather.getSunrise(location, tomorrow);
-            label = "RISE";
+            rise = true;
         }
         if (event != null && event.value() > now.value()) {
             var t = Gregorian.info(event, Time.FORMAT_SHORT);
             var hour = use24 ? t.hour : (t.hour + 11) % 12 + 1;
-            sunLabel = label;
+            nextIsRise = rise;
             sunTime = hour.format(use24 ? "%02d" : "%d") + ":" + t.min.format("%02d");
         }
     }
