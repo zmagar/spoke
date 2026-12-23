@@ -2,6 +2,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 
+const LOW_BATTERY_RED = 0xEF2020;
+
 class SpokeGauges {
     private const UNLIT = 0x41474E;
     private var left as Array<Array<Graphics.Point2D>> = [];
@@ -11,7 +13,7 @@ class SpokeGauges {
     static function bodyColor(level, accent) {
         if (level == null) { return 0x9CA4AD; }
         if (level >= 60) { return accent; }
-        return level >= 25 ? 0xD6DADE : 0xFF817C;
+        return level >= 25 ? 0xD6DADE : LOW_BATTERY_RED;
     }
 
     function layout(r) as Void {

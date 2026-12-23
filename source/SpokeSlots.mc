@@ -1,3 +1,4 @@
+import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -16,8 +17,21 @@ class SpokeSlots {
         DATE, WEATHER, NOTIFICATIONS, STEPS, BATTERY, HEART, BODY, SUN
     ];
 
+    // Key by field, never by position. The sun field follows the displayed event.
+    private const TYPES = {
+        DATE => [Complications.COMPLICATION_TYPE_DATE],
+        WEATHER => [Complications.COMPLICATION_TYPE_CURRENT_WEATHER],
+        NOTIFICATIONS => [Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT],
+        STEPS => [Complications.COMPLICATION_TYPE_STEPS],
+        BATTERY => [Complications.COMPLICATION_TYPE_BATTERY],
+        HEART => [Complications.COMPLICATION_TYPE_HEART_RATE],
+        BODY => [Complications.COMPLICATION_TYPE_BODY_BATTERY],
+        SUN => [Complications.COMPLICATION_TYPE_SUNRISE, Complications.COMPLICATION_TYPE_SUNSET]
+    };
+    private var ids = {};
+    private var ringStart;
+
     private const GREY = 0x9CA4AD;
-    private const LOW = 0xFF817C;
     private const WHITE = Graphics.COLOR_WHITE;
     private const CENTER = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
     private var radius;
@@ -32,13 +46,60 @@ class SpokeSlots {
     private var valueFont;
     private var outerLimit;
 
+    function initialize() {
+        if (!(Toybox has :Complications) || !(Complications has :exitTo)) {
+            return;
+        }
+        var groups = TYPES.values();
+        for (var i = 0; i < groups.size(); i++) {
+            var types = groups[i] as Array;
+            for (var j = 0; j < types.size(); j++) {
+                ids.put(types[j], null);
+            }
+        }
+        try {
+            var entries = Complications.getComplications();
+            for (var entry = entries.next(); entry != null; entry = entries.next()) {
+                var id = entry.complicationId;
+                if (id != null && ids.hasKey(id.getType())) {
+                    ids.put(id.getType(), id);
+                }
+            }
+        } catch (e instanceof Lang.Exception) {
+            // The face still runs with whatever native targets were discovered.
+        }
+    }
+
+    function targetAt(x, y, nextIsRise) {
+        if (radius == null) {
+            return null;
+        }
+        var dx = x - radius;
+        var dy = y - radius;
+        var distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < ringStart * ringStart || distanceSquared > radius * radius) {
+            return null;
+        }
+        // Measure clockwise from noon and round to the nearest slot center.
+        var count = POSITIONS.size();
+        var sector = Math.atan2(dx, -dy) * count / (2 * Math.PI);
+        var index = (sector + count + 0.5).toNumber() % count;
+        var field = FIELDS[index];
+        var types = TYPES.get(field) as Array or Null;
+        if (types == null) {
+            return null;
+        }
+        var choice = field == SUN && nextIsRise == false ? 1 : 0;
+        return ids.get(types[choice]);
+    }
+
     function layout(r) as Void {
         radius = r;
         dividers = [];
         slotRadius = r * 79 / 100;
         diagonal = Math.round(slotRadius / Math.sqrt(2)).toNumber();
         outerLimit = r - (r * 60 / 1000);
-        var inner = r * 70 / 100;
+        ringStart = r * 70 / 100;
         var outer = r;
         weekdayFont = font(r * 75 / 1000);
         valueFont = font(r * 116 / 1000);
@@ -48,7 +109,7 @@ class SpokeSlots {
             var angle = (i + 0.5) * 2 * Math.PI / POSITIONS.size();
             var dx = Math.sin(angle);
             var dy = -Math.cos(angle);
-            dividers.add([r + inner * dx, r + inner * dy, r + outer * dx, r + outer * dy]);
+            dividers.add([r + ringStart * dx, r + ringStart * dy, r + outer * dx, r + outer * dy]);
         }
     }
 
@@ -110,7 +171,7 @@ class SpokeSlots {
 
     private function drawBattery(dc, d, x, y) {
         var low = d.battery != null && d.battery < 20;
-        pair(dc, x, y, :battery, low ? LOW : GREY, d.batteryText, WHITE, d.battery);
+        pair(dc, x, y, :battery, low ? LOW_BATTERY_RED : GREY, d.batteryText, WHITE, d.battery);
     }
 
     private function drawHeart(dc, d, x, y) {

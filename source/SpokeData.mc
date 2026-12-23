@@ -53,9 +53,7 @@ class SpokeData {
             weekday = date.day_of_week.toUpper();
             day = date.day.toString();
 
-            var conditions = Weather.getCurrentConditions();
-            readWeather(conditions);
-            readSun(conditions, now);
+            updateConditions(Weather.getCurrentConditions(), now, lastUnits);
             var stats = System.getSystemStats();
             battery = stats == null ? null : stats.battery;
             batteryText = battery == null ? "--" : Math.round(battery).toNumber().toString() + "%";
@@ -84,7 +82,8 @@ class SpokeData {
         bodyText = body == null ? "--" : body.toString();
     }
 
-    private function readWeather(conditions) as Void {
+    function updateConditions(conditions, now, units) as Void {
+        readSun(conditions, now);
         condition = null;
         temperature = "--";
         if (conditions == null || conditions.temperature == null) {
@@ -92,10 +91,14 @@ class SpokeData {
         }
         condition = conditions.condition;
         var temp = conditions.temperature;
-        if (lastUnits == System.UNIT_STATUTE) {
+        if (units == System.UNIT_STATUTE) {
             temp = temp * 1.8 + 32;
         }
         temperature = Math.round(temp).toNumber().toString() + "°";
+    }
+
+    static function formatHour(hour, military) {
+        return military ? hour.format("%02d") : ((hour + 11) % 12 + 1).format("%d");
     }
 
     private function readSun(conditions, now) as Void {
@@ -119,9 +122,8 @@ class SpokeData {
         }
         if (event != null && event.value() > now.value()) {
             var t = Gregorian.info(event, Time.FORMAT_SHORT);
-            var hour = use24 ? t.hour : (t.hour + 11) % 12 + 1;
             nextIsRise = rise;
-            sunTime = hour.format(use24 ? "%02d" : "%d") + ":" + t.min.format("%02d");
+            sunTime = formatHour(t.hour, use24) + ":" + t.min.format("%02d");
         }
     }
 

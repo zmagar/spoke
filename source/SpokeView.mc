@@ -79,6 +79,10 @@ class SpokeView extends WatchUi.WatchFace {
         stopWake();
     }
 
+    function targetAt(x, y) {
+        return sleeping ? null : slots.targetAt(x, y, data.nextIsRise);
+    }
+
     private function stopWake() as Void {
         wakePending = false;
         if (wakeStart != null) {
@@ -122,8 +126,7 @@ class SpokeView extends WatchUi.WatchFace {
         }
         previousFrame = elapsed;
         shownSecond = clock.sec;
-        var use24 = data.use24;
-        var hour = use24 ? clock.hour : (clock.hour + 11) % 12 + 1;
+        var hour = SpokeData.formatHour(clock.hour, data.use24);
         var minutes = clock.min.format("%02d");
         var center = dc.getWidth() / 2;
         var gap = center / 100;
@@ -133,7 +136,7 @@ class SpokeView extends WatchUi.WatchFace {
         dc.clear();
         slots.draw(dc, data, accent);
         gauges.draw(dc, data, accent, -1, elapsed, WAKE_MS);
-        drawHours(dc, hour.format(use24 ? "%02d" : "%d"), center, center - gap - height, height);
+        drawHours(dc, hour, center, center - gap - height, height);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(center, center + gap, outline, minutes, Graphics.TEXT_JUSTIFY_CENTER);
 
@@ -157,7 +160,7 @@ class SpokeView extends WatchUi.WatchFace {
         var phase = (now.value() / 60) % 4;
         var date = Gregorian.info(now, Time.FORMAT_MEDIUM);
         var use24 = System.getDeviceSettings().is24Hour;
-        var hour = use24 ? date.hour : (date.hour + 11) % 12 + 1;
+        var hour = SpokeData.formatHour(date.hour, use24);
         var shortDate = (date.day.toString() + " " + date.month).toUpper();
 
         var width = dc.getWidth();
@@ -174,7 +177,7 @@ class SpokeView extends WatchUi.WatchFace {
         dc.setAntiAlias(false);
         dc.setColor(0xC0C4C8, Graphics.COLOR_BLACK);
         dc.clear();
-        dc.drawText(x, top, sleepFont, hour.format(use24 ? "%02d" : "%d"), Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(x, top, sleepFont, hour, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(x, minuteTop, sleepFont, date.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(0x9CA4AD, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, minuteTop + height + dateGap, Graphics.FONT_TINY, shortDate, Graphics.TEXT_JUSTIFY_CENTER);
