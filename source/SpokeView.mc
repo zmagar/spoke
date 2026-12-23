@@ -1,11 +1,21 @@
+import Toybox.Application.Properties;
 import Toybox.Graphics;
+import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class SpokeView extends WatchUi.WatchFace {
-    private const AMBER = 0xFFAA00;
+    // Indices match the list entries in settings.xml.
+    private const COLORS = [0xFFAA00, 0x28DAC6, 0xBAF548, 0x86D8FF, 0xFF789D];
+    private const ACCENT_HOURS = 1;
+    private const WHITE_HOURS = 2;
+    private var accent;
+    private var hoursStyle;
+    private var showSeconds;
+    private var gradient as Array<Number> = [];
     private var solid;
     private var outline;
     private var sleepFont;
@@ -13,10 +23,35 @@ class SpokeView extends WatchUi.WatchFace {
     private var data = new SpokeData();
     private var slots = new SpokeSlots();
     private var gauges = new SpokeGauges();
-    private var refreshOnWake = true;
+    private const WAKE_MS = 600;
+    private var wakeTimer = new Timer.Timer();
+    private var wakePending = false;
+    private var wakeStart = null;
+    private var previousFrame = 0;
+    private var shownSecond = null;
 
     function initialize() {
         WatchFace.initialize();
+        loadSettings();
+    }
+
+    function loadSettings() as Void {
+        var index = Properties.getValue("AccentColor");
+        accent = index >= 0 && index < COLORS.size() ? COLORS[index] : COLORS[0];
+        hoursStyle = Properties.getValue("HoursStyle");
+        showSeconds = Properties.getValue("ShowSeconds");
+        // Mix each channel independently so any accent can fade toward white.
+        gradient = [];
+        for (var i = 0; i < 52; i++) {
+            var tint = i * 200 / 51;
+            var color = accent;
+            for (var bit = 0; bit <= 16; bit += 8) {
+                var channel = (accent >> bit) & 255;
+                color += ((255 - channel) * tint / 255) << bit;
+            }
+            gradient.add(color);
+        }
+        shownSecond = null;
     }
 
     function onLayout(dc as Graphics.Dc) as Void {
@@ -28,14 +63,34 @@ class SpokeView extends WatchUi.WatchFace {
     }
 
     function onEnterSleep() as Void {
+        stopWake();
         sleeping = true;
         WatchUi.requestUpdate();
     }
 
     function onExitSleep() as Void {
+        stopWake();
         sleeping = false;
-        refreshOnWake = true;
+        wakePending = true;
         WatchUi.requestUpdate();
+    }
+
+    function onHide() as Void {
+        stopWake();
+    }
+
+    private function stopWake() as Void {
+        wakePending = false;
+        if (wakeStart != null) {
+            wakeTimer.stop();
+            wakeStart = null;
+        }
+    }
+
+    function wakeTick() as Void {
+        if (wakeStart != null && !sleeping) {
+            WatchUi.requestUpdate();
+        }
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -45,8 +100,28 @@ class SpokeView extends WatchUi.WatchFace {
             return;
         }
         var clock = System.getClockTime();
-        data.refresh(refreshOnWake);
-        refreshOnWake = false;
+        var elapsed = WAKE_MS;
+        if (wakeStart != null) {
+            elapsed = System.getTimer() - wakeStart;
+            if (elapsed >= WAKE_MS || elapsed < 0) {
+                elapsed = WAKE_MS;
+                stopWake();
+            }
+            // A settings change or second rollover needs a full repaint,
+            // but still uses the readings taken at wake.
+            if (clock.sec == shownSecond) {
+                gauges.draw(dc, data, accent, previousFrame, elapsed, WAKE_MS);
+                previousFrame = elapsed;
+                return;
+            }
+        } else {
+            data.refresh(wakePending);
+            if (wakePending) {
+                elapsed = 0;
+            }
+        }
+        previousFrame = elapsed;
+        shownSecond = clock.sec;
         var use24 = data.use24;
         var hour = use24 ? clock.hour : (clock.hour + 11) % 12 + 1;
         var minutes = clock.min.format("%02d");
@@ -56,18 +131,25 @@ class SpokeView extends WatchUi.WatchFace {
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        slots.draw(dc, data, AMBER);
-        gauges.draw(dc, data, AMBER);
+        slots.draw(dc, data, accent);
+        gauges.draw(dc, data, accent, -1, elapsed, WAKE_MS);
         drawHours(dc, hour.format(use24 ? "%02d" : "%d"), center, center - gap - height, height);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(center, center + gap, outline, minutes, Graphics.TEXT_JUSTIFY_CENTER);
 
-        var x = center + dc.getTextWidthInPixels(minutes, outline) / 2 + gap;
-        // Keep the seconds inside the right gauge's inner edge.
-        var secondsY = center + center / 6;
-        dc.setColor(AMBER, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, secondsY, Graphics.FONT_XTINY, clock.sec.format("%02d"),
-                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (showSeconds) {
+            var x = center + dc.getTextWidthInPixels(minutes, outline) / 2 + gap;
+            // Keep the seconds inside the right gauge's inner edge.
+            var secondsY = center + center / 6;
+            dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, secondsY, Graphics.FONT_XTINY, clock.sec.format("%02d"),
+                        Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+        if (wakePending) {
+            wakePending = false;
+            wakeStart = System.getTimer();
+            wakeTimer.start(method(:wakeTick), 50, true);
+        }
     }
 
     private function drawAlwaysOn(dc) {
@@ -84,10 +166,10 @@ class SpokeView extends WatchUi.WatchFace {
         var x = center + ((phase == 0 || phase == 3) ? -shift : shift);
         var y = center + (phase < 2 ? -shift : shift);
         var height = dc.getFontHeight(sleepFont);
-        var gap = width / 100;
+        var gap = center / 100;
         var dateGap = width / 40;
-        var top = y - height - (gap + dateGap + dc.getFontHeight(Graphics.FONT_TINY)) / 2;
-        var minuteTop = top + height + gap;
+        var top = y - gap - height;
+        var minuteTop = y + gap;
 
         dc.setAntiAlias(false);
         dc.setColor(0xC0C4C8, Graphics.COLOR_BLACK);
@@ -107,13 +189,17 @@ class SpokeView extends WatchUi.WatchFace {
     }
 
     private function drawHours(dc, hours, cx, top, height) {
+        if (hoursStyle == ACCENT_HOURS || hoursStyle == WHITE_HOURS) {
+            dc.setColor(hoursStyle == WHITE_HOURS ? Graphics.COLOR_WHITE : accent, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, top, solid, hours, Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
         // Keep the glyphs fixed and tint successive horizontal strips toward white.
-        var band = height / 52;
-        for (var y = 0; y < height; y += band) {
-            var tint = 200 * y / (height - band);
-            var color = AMBER + ((tint / 3) << 8) + tint;
-            dc.setClip(0, top + y, cx * 2, band);
-            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var bands = gradient.size();
+        for (var i = 0; i < bands; i++) {
+            var y = height * i / bands;
+            dc.setClip(0, top + y, cx * 2, height * (i + 1) / bands - y);
+            dc.setColor(gradient[i], Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, top, solid, hours, Graphics.TEXT_JUSTIFY_CENTER);
         }
         dc.clearClip();

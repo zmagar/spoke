@@ -7,12 +7,9 @@ try {
         throw "Spoke build failed with exit code $LASTEXITCODE."
     }
 
-    # The compiler emits this file only when the face defines settings.
-    if (Test-Path -LiteralPath 'bin\Spoke-settings.json') {
-        $settingsDir = Join-Path $env:TEMP 'com.garmin.connectiq\GARMIN\Settings'
-        [System.IO.Directory]::CreateDirectory($settingsDir) | Out-Null
-        Copy-Item -LiteralPath 'bin\Spoke-settings.json' -Destination (Join-Path $settingsDir 'SPOKE-settings.json') -Force
-    }
+    $settingsDir = Join-Path $env:TEMP 'com.garmin.connectiq\GARMIN\Settings'
+    [System.IO.Directory]::CreateDirectory($settingsDir) | Out-Null
+    Copy-Item -LiteralPath 'bin\Spoke-settings.json' -Destination (Join-Path $settingsDir 'SPOKE-settings.json') -Force
 
     monkeydo bin\Spoke.prg epix2
     if ($LASTEXITCODE -ne 0) {

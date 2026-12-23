@@ -45,17 +45,27 @@ class SpokeGauges {
         return [center + side * radius * Math.cos(angle), center + radius * Math.sin(angle)];
     }
 
-    function draw(dc, data, accent) as Void {
+    // A negative previous time means the canvas was cleared. Otherwise
+    // only paint segments that changed since the preceding wake frame.
+    function draw(dc, data, accent, previous, elapsed, duration) as Void {
         var bodyCount = data.body == null ? 0 : (data.body + 5) / 10;
+        var bodyLit = bodyCount * elapsed / duration;
+        var stepsLit = data.stepSegments * elapsed / duration;
+        var oldBody = bodyCount * previous / duration;
+        var oldSteps = data.stepSegments * previous / duration;
         var color = bodyColor(data.body, accent);
         dc.setAntiAlias(true);
         for (var i = 0; i < 10; i++) {
-            dc.setColor(i < bodyCount ? color : UNLIT, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(left[i]);
-            dc.setColor(i < data.stepSegments ? accent : UNLIT, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(right[i]);
+            if (previous < 0 || (i >= oldBody && i < bodyLit)) {
+                dc.setColor(i < bodyLit ? color : UNLIT, Graphics.COLOR_TRANSPARENT);
+                dc.fillPolygon(left[i]);
+            }
+            if (previous < 0 || (i >= oldSteps && i < stepsLit)) {
+                dc.setColor(i < stepsLit ? accent : UNLIT, Graphics.COLOR_TRANSPARENT);
+                dc.fillPolygon(right[i]);
+            }
         }
-        if (data.stepSegments == 10) {
+        if (stepsLit == 10) {
             // Inside the top segment, clear of the hours and weather.
             var x = center + center * 41 / 100;
             var y = center - center * 29 / 100;

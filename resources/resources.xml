@@ -1,4 +1,15 @@
 <resources>
     <string id="AppName">Spoke</string>
+    <string id="AccentTitle">Accent color</string>
+    <string id="Amber">Amber</string>
+    <string id="Teal">Teal</string>
+    <string id="Lime">Lime</string>
+    <string id="IceBlue">Ice blue</string>
+    <string id="Rose">Rose</string>
+    <string id="HoursTitle">Hours style</string>
+    <string id="Gradient">Gradient</string>
+    <string id="Accent">Accent</string>
+    <string id="White">White</string>
+    <string id="SecondsTitle">Show seconds</string>
     <bitmap id="LauncherIcon" filename="spoke.svg"/>
 </resources>

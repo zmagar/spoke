@@ -37,12 +37,12 @@ class SpokeSlots {
         dividers = [];
         slotRadius = r * 79 / 100;
         diagonal = Math.round(slotRadius / Math.sqrt(2)).toNumber();
-        outerLimit = r - (r * 87 / 1000);
+        outerLimit = r - (r * 60 / 1000);
         var inner = r * 70 / 100;
         var outer = r;
         weekdayFont = font(r * 75 / 1000);
-        valueFont = font(r * 102 / 1000);
-        countFont = font(r * 82 / 1000);
+        valueFont = font(r * 116 / 1000);
+        countFont = font(r * 96 / 1000);
         longCountFont = font(r * 72 / 1000);
         for (var i = 0; i < POSITIONS.size(); i++) {
             var angle = (i + 0.5) * 2 * Math.PI / POSITIONS.size();
@@ -131,11 +131,11 @@ class SpokeSlots {
     private function pair(dc, x, y, icon, iconColor, value, valueColor, detail) {
         var half = radius / 20;
         var above = radius * 7 / 100;
-        var below = radius / 21;
+        var below = radius * 6 / 100;
         if (y < radius && x != radius) {
             // Keep the upper values clear of the tips of both gauges.
-            above += radius / 200;
-            below -= radius / 200;
+            above += radius / 40;
+            below -= radius / 40;
         }
         var labelWidth = icon == :day ? (dc.getTextWidthInPixels(detail, weekdayFont) + 1) / 2 : half;
         var labelHeight = icon == :day ? (dc.getFontHeight(weekdayFont) + 1) / 2 : half;
