@@ -5,7 +5,7 @@ import Toybox.Math;
 
 class SpokeSlots {
     enum Field {
-        DATE, WEATHER, NOTIFICATIONS, STEPS, BATTERY, HEART, BODY, SUN
+        DATE, WEATHER, NOTIFICATIONS, STEPS, BATTERY, HEART, BODY, SUN, RECOVERY
     }
 
     // Unit directions clockwise from noon, independent of field selection.
@@ -14,7 +14,7 @@ class SpokeSlots {
         [0, 1], [-1, 1], [-1, 0], [-1, -1]
     ];
     private const FIELDS = [
-        DATE, WEATHER, NOTIFICATIONS, STEPS, BATTERY, HEART, BODY, SUN
+        DATE, WEATHER, RECOVERY, STEPS, BATTERY, HEART, BODY, SUN
     ];
 
     // Key by field, never by position. The sun field follows the displayed event.
@@ -22,6 +22,7 @@ class SpokeSlots {
         DATE => [Complications.COMPLICATION_TYPE_DATE],
         WEATHER => [Complications.COMPLICATION_TYPE_CURRENT_WEATHER],
         NOTIFICATIONS => [Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT],
+        RECOVERY => [Complications.COMPLICATION_TYPE_RECOVERY_TIME],
         STEPS => [Complications.COMPLICATION_TYPE_STEPS],
         BATTERY => [Complications.COMPLICATION_TYPE_BATTERY],
         HEART => [Complications.COMPLICATION_TYPE_HEART_RATE],
@@ -133,6 +134,7 @@ class SpokeSlots {
                 case DATE: drawDate(dc, data, x, y); break;
                 case WEATHER: drawWeather(dc, data, x, y); break;
                 case NOTIFICATIONS: drawNotifications(dc, data, x, y); break;
+                case RECOVERY: drawRecovery(dc, data, x, y); break;
                 case STEPS: drawSteps(dc, data, x, y); break;
                 case BATTERY: drawBattery(dc, data, x, y); break;
                 case HEART: drawHeart(dc, data, x, y); break;
@@ -163,6 +165,10 @@ class SpokeSlots {
 
     private function drawNotifications(dc, d, x, y) {
         pair(dc, x, y, :bell, d.notifications > 0 ? accent : GREY, d.notifications.toString(), WHITE, null);
+    }
+
+    private function drawRecovery(dc, d, x, y) {
+        pair(dc, x, y, Rez.Drawables.Recovery, GREY, d.recoveryText, WHITE, null);
     }
 
     private function drawSteps(dc, d, x, y) {

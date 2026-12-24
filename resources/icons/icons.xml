@@ -8,6 +8,7 @@
     <bitmap id="Rain" filename="Rain.svg"/>
     <bitmap id="Storm" filename="Storm.svg"/>
     <bitmap id="Steps" filename="Steps.svg"/>
+    <bitmap id="Recovery" filename="Recovery.svg"/>
     <bitmap id="Heart" filename="Heart.svg"/>
     <bitmap id="Energy" filename="Energy.svg"/>
     <bitmap id="Sunrise" filename="Sunrise.svg"/>

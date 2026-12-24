@@ -44,7 +44,7 @@ Clockwise from the top. Each slot is an icon plus a value, stacked or side by si
 |---|---|---|---|---|
 | 1 | 12 o'clock | Day and date | `TUE` above `22` (day of month in accent) | (always present) |
 | 2 | 1:30 | Weather | Condition icon plus temperature, e.g. `3°` | slot shows `--` |
-| 3 | 3 o'clock | Notifications | Count, with the icon in accent when >0 and grey when 0 | `0` |
+| 3 | 3 o'clock | Recovery time | Grey circular arrow above white whole hours, e.g. `14h` or `0h` when fully recovered | `--` |
 | 4 | 4:30 | Steps | Number, e.g. `3936` | `--` |
 | 5 | 6 o'clock | Watch battery | Battery icon plus `83%`; icon turns soft red below 20% | `--` |
 | 6 | 7:30 | Heart rate | Heart icon plus current or last known value | `--` |
@@ -78,8 +78,9 @@ Changes apply without restarting.
 
 ## 7. Data sources
 
-Same APIs as Ridge (check them against the SDK docs again). One addition:
-- Notifications: `System.getDeviceSettings().notificationCount`.
+Use Ridge's data sources and check them against the SDK docs.
+- Recovery time uses `ActivityMonitor.getInfo().timeToRecovery` in whole hours. Press and hold to open `COMPLICATION_TYPE_RECOVERY_TIME` when available.
+- Keep the notifications renderer and `System.getDeviceSettings().notificationCount` for the future slot picker.
 
 ## 8. Acceptance tests
 

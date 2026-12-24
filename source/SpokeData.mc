@@ -14,6 +14,7 @@ class SpokeData {
     var condition = null;
     var temperature = "--";
     var notifications = 0;
+    var recoveryText = "--";
     var stepsText = "--";
     var stepSegments = 0;
     var battery = null;
@@ -28,6 +29,7 @@ class SpokeData {
     private var lastMinute = null;
     private var lastUnits = null;
     private var lastSteps = null;
+    private var lastRecovery = null;
     private var lastHeart = null;
     private var liveAt = null;
     private var lastHistory = null;
@@ -61,6 +63,7 @@ class SpokeData {
         }
 
         var info = ActivityMonitor.getInfo();
+        updateRecovery(info == null ? null : info.timeToRecovery);
         var steps = info == null ? null : info.steps;
         var goal = info == null ? null : info.stepGoal;
         stepSegments = 0;
@@ -72,6 +75,14 @@ class SpokeData {
             stepsText = steps == null ? "--" : steps.toString();
         }
         readHeart(stamp, force);
+    }
+
+    // ActivityMonitor.Info supplies whole hours. The complication is for navigation only.
+    function updateRecovery(hours) as Void {
+        if (hours != lastRecovery) {
+            lastRecovery = hours;
+            recoveryText = hours == null ? "--" : hours.toString() + "h";
+        }
     }
 
     private function readBody() as Void {

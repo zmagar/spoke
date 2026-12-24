@@ -10,6 +10,20 @@ import Toybox.WatchUi;
 
 // Run No Evil excludes these checks from the normal watch face build.
 (:test)
+function testSpokeRecovery(logger as Test.Logger) as Boolean {
+    var data = new SpokeData();
+    data.updateRecovery(null);
+    Test.assertEqual("--", data.recoveryText);
+    data.updateRecovery(14);
+    Test.assertEqual("14h", data.recoveryText);
+    data.updateRecovery(0);
+    Test.assertEqual("0h", data.recoveryText);
+    data.updateRecovery(null);
+    Test.assertEqual("--", data.recoveryText);
+    return true;
+}
+
+(:test)
 function testSpokePressTargets(logger as Test.Logger) as Boolean {
     var slots = new SpokeSlots();
     var r = System.getDeviceSettings().screenWidth / 2;
@@ -20,7 +34,7 @@ function testSpokePressTargets(logger as Test.Logger) as Boolean {
     var expected = [
         Complications.COMPLICATION_TYPE_DATE,
         Complications.COMPLICATION_TYPE_CURRENT_WEATHER,
-        Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT,
+        Complications.COMPLICATION_TYPE_RECOVERY_TIME,
         Complications.COMPLICATION_TYPE_STEPS,
         Complications.COMPLICATION_TYPE_BATTERY,
         Complications.COMPLICATION_TYPE_HEART_RATE,
