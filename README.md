@@ -2,6 +2,13 @@
 
 A dense digital watch face for the Garmin epix (Gen 2), written in Monkey C for Connect IQ. It has eight data slots around a large stacked time, and you can change what each slot shows from the watch itself.
 
+<p>
+  <img src="docs/spoke.png" width="300" alt="Spoke with the wrist raised">
+  <img src="docs/spoke-always-on.png" width="300" alt="Spoke in always-on mode">
+</p>
+
+*Simulator screenshots: wrist raised (left) and always-on mode (right).*
+
 ## Features
 
 - **Eight configurable slots.** Choose from 15 fields, including steps, heart rate, recovery time, weather, weekly running distance and the next sunrise or sunset, or leave a slot empty.
