@@ -4,18 +4,12 @@ import Toybox.Lang;
 import Toybox.Math;
 
 class SpokeSlots {
-    enum Field {
-        DATE, WEATHER, NOTIFICATIONS, STEPS, BATTERY, HEART, BODY, SUN, RECOVERY
-    }
-
     // Unit directions clockwise from noon, independent of field selection.
     private const POSITIONS = [
         [0, -1], [1, -1], [1, 0], [1, 1],
         [0, 1], [-1, 1], [-1, 0], [-1, -1]
     ];
-    private const FIELDS = [
-        DATE, WEATHER, RECOVERY, STEPS, BATTERY, HEART, BODY, SUN
-    ];
+    private var fields as Array<Number> = SlotConfig.DEFAULTS;
 
     // Key by field, never by position. The sun field follows the displayed event.
     private const TYPES = {
@@ -27,6 +21,10 @@ class SpokeSlots {
         BATTERY => [Complications.COMPLICATION_TYPE_BATTERY],
         HEART => [Complications.COMPLICATION_TYPE_HEART_RATE],
         BODY => [Complications.COMPLICATION_TYPE_BODY_BATTERY],
+        STRESS => [Complications.COMPLICATION_TYPE_STRESS],
+        WEEKLY_RUN => [Complications.COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE],
+        FLOORS => [Complications.COMPLICATION_TYPE_FLOORS_CLIMBED],
+        CALORIES => [Complications.COMPLICATION_TYPE_CALORIES],
         SUN => [Complications.COMPLICATION_TYPE_SUNRISE, Complications.COMPLICATION_TYPE_SUNSET]
     };
     private var ids = {};
@@ -42,9 +40,7 @@ class SpokeSlots {
     private var diagonal;
     private var icons = new SpokeIcons();
     private var weekdayFont;
-    private var countFont;
-    private var longCountFont;
-    private var valueFont;
+    private var fonts as Array<Graphics.FontType> = [];
     private var outerLimit;
 
     function initialize() {
@@ -71,6 +67,20 @@ class SpokeSlots {
         }
     }
 
+    function loadSettings(data) as Void {
+        var selected = [] as Array<Number>;
+        for (var i = 0; i < POSITIONS.size(); i++) {
+            selected.add(SlotConfig.selection(SlotConfig.KEYS[i], EMPTY + 1, SlotConfig.DEFAULTS[i]));
+        }
+        applyFields(selected, data);
+    }
+
+    function applyFields(selected as Array<Number>, data) as Void {
+        fields = selected;
+        data.configureExtras(fields.indexOf(RESTING) >= 0, fields.indexOf(WEEKLY_RUN) >= 0 ?
+            ids.get(Complications.COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE) : null);
+    }
+
     function targetAt(x, y, nextIsRise) {
         if (radius == null) {
             return null;
@@ -85,7 +95,7 @@ class SpokeSlots {
         var count = POSITIONS.size();
         var sector = Math.atan2(dx, -dy) * count / (2 * Math.PI);
         var index = (sector + count + 0.5).toNumber() % count;
-        var field = FIELDS[index];
+        var field = fields[index];
         var types = TYPES.get(field) as Array or Null;
         if (types == null) {
             return null;
@@ -103,9 +113,8 @@ class SpokeSlots {
         ringStart = r * 70 / 100;
         var outer = r;
         weekdayFont = font(r * 75 / 1000);
-        valueFont = font(r * 116 / 1000);
-        countFont = font(r * 96 / 1000);
-        longCountFont = font(r * 72 / 1000);
+        fonts = [font(r * 116 / 1000), font(r * 97 / 1000),
+                 font(r * 82 / 1000), font(r * 68 / 1000), font(r * 58 / 1000)];
         for (var i = 0; i < POSITIONS.size(); i++) {
             var angle = (i + 0.5) * 2 * Math.PI / POSITIONS.size();
             var dx = Math.sin(angle);
@@ -130,7 +139,7 @@ class SpokeSlots {
             var offset = pos[0] != 0 && pos[1] != 0 ? diagonal : slotRadius;
             var x = radius + pos[0] * offset;
             var y = radius + pos[1] * offset;
-            switch (FIELDS[j]) {
+            switch (fields[j]) {
                 case DATE: drawDate(dc, data, x, y); break;
                 case WEATHER: drawWeather(dc, data, x, y); break;
                 case NOTIFICATIONS: drawNotifications(dc, data, x, y); break;
@@ -140,6 +149,13 @@ class SpokeSlots {
                 case HEART: drawHeart(dc, data, x, y); break;
                 case BODY: drawBody(dc, data, x, y); break;
                 case SUN: drawSun(dc, data, x, y); break;
+                case RESTING: pair(dc, x, y, Rez.Drawables.Resting, GREY, data.restingText, WHITE, null); break;
+                case STRESS: pair(dc, x, y, Rez.Drawables.Stress, GREY, data.stressText, WHITE, null); break;
+                case WEEKLY_RUN: pair(dc, x, y, Rez.Drawables.WeeklyRun, GREY, data.weeklyText, WHITE, null); break;
+                case TODAY_DISTANCE: pair(dc, x, y, Rez.Drawables.TodayDistance, GREY, data.distanceText, WHITE, null); break;
+                case FLOORS: pair(dc, x, y, Rez.Drawables.Floors, GREY, data.floorsText, WHITE, null); break;
+                case CALORIES: pair(dc, x, y, Rez.Drawables.Calories, GREY, data.caloriesText, WHITE, null); break;
+                case EMPTY: break;
             }
         }
     }
@@ -164,7 +180,7 @@ class SpokeSlots {
     }
 
     private function drawNotifications(dc, d, x, y) {
-        pair(dc, x, y, :bell, d.notifications > 0 ? accent : GREY, d.notifications.toString(), WHITE, null);
+        pair(dc, x, y, :bell, d.notifications > 0 ? accent : GREY, SpokeData.countText(d.notifications), WHITE, null);
     }
 
     private function drawRecovery(dc, d, x, y) {
@@ -206,21 +222,12 @@ class SpokeSlots {
         }
         var labelWidth = icon == :day ? (dc.getTextWidthInPixels(detail, weekdayFont) + 1) / 2 : half;
         var labelHeight = icon == :day ? (dc.getFontHeight(weekdayFont) + 1) / 2 : half;
-        var face = valueFont;
+        var face = valueFace(dc, value, x == radius || y < radius);
         var diagonalSlot = x != radius && y != radius;
         var maxShift = diagonalSlot ? radius * 27 / 1000 : radius / 25;
         var dx = x == radius ? 0 : (x > radius ? -1 : 1);
         var dy = y == radius ? 0 : (y > radius ? -1 : 1);
 
-        // Only integer counts can use the smaller faces. A time like 23:58
-        // has five characters but stays at the regular size.
-        if ((icon == Rez.Drawables.Steps || icon == :bell) && value.length() >= 5) {
-            var innerX = x + dx * maxShift;
-            var innerY = y + dy * maxShift + below;
-            if (!fitsValue(dc, innerX, innerY, value, face)) {
-                face = fitsValue(dc, innerX, innerY, value, countFont) ? countFont : longCountFont;
-            }
-        }
         var valueWidth = (dc.getTextWidthInPixels(value, face) + 1) / 2;
         var valueHeight = (dc.getFontHeight(face) + 1) / 2;
         for (var i = 0; i < maxShift; i++) {
@@ -241,8 +248,18 @@ class SpokeSlots {
         dc.drawText(x, y + below, face, value, CENTER);
     }
 
-    private function fitsValue(dc, x, y, value, face) {
-        return fits(x, y, (dc.getTextWidthInPixels(value, face) + 1) / 2, (dc.getFontHeight(face) + 1) / 2);
+    // A 60 x 24 box at the innermost lower diagonal has its far corner
+    // at (141,135) relative to center, just inside the 196 px safe radius.
+    function valueFace(dc, value, wide) {
+        // Upper diagonals and the vertical axis have room for 68 px.
+        var maxWidth = radius * (wide ? 33 : 29) / 100;
+        for (var i = 0; i < fonts.size(); i++) {
+            if (dc.getTextWidthInPixels(value, fonts[i]) <= maxWidth &&
+                    dc.getFontHeight(fonts[i]) <= radius * 116 / 1000) {
+                return fonts[i];
+            }
+        }
+        return fonts[fonts.size() - 1];
     }
 
     private function fits(x, y, halfWidth, halfHeight) {

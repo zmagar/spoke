@@ -2,4 +2,12 @@
     <property id="AccentColor" type="number">0</property>
     <property id="HoursStyle" type="number">0</property>
     <property id="ShowSeconds" type="boolean">true</property>
+    <property id="Slot1" type="number">0</property>
+    <property id="Slot2" type="number">1</property>
+    <property id="Slot3" type="number">8</property>
+    <property id="Slot4" type="number">3</property>
+    <property id="Slot5" type="number">4</property>
+    <property id="Slot6" type="number">5</property>
+    <property id="Slot7" type="number">6</property>
+    <property id="Slot8" type="number">7</property>
 </properties>

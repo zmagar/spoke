@@ -15,7 +15,7 @@ Same as Ridge.
 - Pure black background. No filled wedges or panels behind the slots.
 - **Hairline radial dividers** (1–2 px, dark grey) separate the eight slots in the outer ring. They don't reach the center.
 - One accent color from settings (same five as Ridge: Amber default, Teal, Lime, Ice blue, Rose). Everything else is white or grey at two levels.
-- Icons are simple, original line icons drawn in code or as small bitmaps made for this project, one color (grey or accent), about 22–26 px.
+- Icons are original 20 px line drawings with a 2 px stroke. Use grey unless a field specifies a different color.
 
 ## 3. Layout (high-power mode)
 
@@ -38,7 +38,7 @@ Center at (208, 208). Radii are approximate. Derive everything from `dc.getWidth
 
 ### Outer ring: eight slots (radius about 165 px to the slot center)
 
-Clockwise from the top. Each slot is an icon plus a value, stacked or side by side, whichever fits its position best. Text stays at least 18 px inside the round edge.
+The table gives the defaults, clockwise from the top. Center the icon or weekday above the value. Start values at 24 px and measure the rendered text before choosing a smaller size. Keep a 12 px edge inset and clear the gauges, icons and dividers in every position. On epix2 the upper diagonals and vertical axis allow 68 × 24 px for the value, and the other four positions allow 60 × 24 px.
 
 | # | Position | Field | Value shown | Missing data |
 |---|---|---|---|---|
@@ -51,9 +51,20 @@ Clockwise from the top. Each slot is an icon plus a value, stacked or side by si
 | 7 | 9 o'clock | Body Battery | Number, with level color as in the gauge | `--` |
 | 8 | 10:30 | Sun | Next event: a sunrise icon plus time before sunrise, a sunset icon plus time after it | `--:--` |
 
-### Architecture requirement (for future configurability)
+### Additional choices
 
-Slots must be **data-driven**: a list of 8 slot positions, and a separate list of field types (enum) mapped to them, with one renderer per field type. In v1 the mapping is the fixed table above, defined in one place. A later version will let the user choose the field for each slot in settings without restructuring the code.
+| Field | Icon and value | Missing data | Native hold target |
+|---|---|---|---|
+| Notifications | Bell in accent when positive, grey otherwise. Show the count in white. | `0` | Notification count |
+| Resting heart rate | Bed, configured resting rate in bpm | `--` | None |
+| Stress | Dial, current score from 0 to 100 | `--` | Stress |
+| Weekly running distance | Runner, weekly total in km or mi | `--` | Weekly run distance |
+| Distance today | Route, distance since midnight in km or mi | `--` | None |
+| Floors climbed | Stairs, daily floors | `--` | Floors climbed |
+| Calories | Flame, total daily kcal | `--` | Calories |
+| Empty | Leave the sector blank and retain the dividers | Blank | None |
+
+Keep the eight positions independent of the field IDs. Draw and handle presses from the same saved mapping. A hold in the outer ring opens the assigned field's native complication when available. The default targets are date, current weather, recovery time, steps, battery, heart rate, Body Battery and the displayed sun event. Missing targets and launch failures do nothing. The gauges always show Body Battery and step progress.
 
 ## 4. Wrist-raise moment (high-power, about 10 s)
 
@@ -72,7 +83,7 @@ Same rules as Ridge, and they're mandatory:
 - Accent color: Amber (default), Teal, Lime, Ice blue, Rose.
 - Hours style: Gradient (default), Accent, White.
 - Show seconds: on/off (default on).
-- (Later: a field picker per slot.)
+- On the watch, **Slots** lists eight positions from 12:00 to 10:30 with the current field under each. Choose any of the 16 fields, including duplicates or Empty. Persist each choice independently in `Slot1` through `Slot8`. Invalid values use that position's default. **Reset slots** restores all eight defaults and preserves the other settings.
 
 Changes apply without restarting.
 
@@ -80,7 +91,10 @@ Changes apply without restarting.
 
 Use Ridge's data sources and check them against the SDK docs.
 - Recovery time uses `ActivityMonitor.getInfo().timeToRecovery` in whole hours. Press and hold to open `COMPLICATION_TYPE_RECOVERY_TIME` when available.
-- Keep the notifications renderer and `System.getDeviceSettings().notificationCount` for the future slot picker.
+- Notifications use `System.getDeviceSettings().notificationCount`. Resting heart rate uses `UserProfile.getProfile().restingHeartRate` with the UserProfile permission.
+- Reuse `ActivityMonitor.getInfo()` for `stressScore` (30-second average), `distance` (cm), `floorsClimbed` and `calories` (kcal). These reads need no additional permission.
+- Weekly running distance uses the discovered `COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE` ID and `Complications.getComplication(id).value` in meters, with ComplicationSubscriber permission. Read it and the profile only when selected.
+- Follow `System.getDeviceSettings().distanceUnits`. Use 1,000 meters per km or 1,609.344 meters per mile. Show one decimal below 100 and whole units thereafter. Bound distances at `9999+km` or `9999+mi` and counts above six digits at `999k+`.
 
 ## 8. Acceptance tests
 
@@ -91,3 +105,4 @@ Use Ridge's data sources and check them against the SDK docs.
 5. 12/24 h and metric/statute switch correctly without a restart. The widest times (`10:08`, `23:58`) don't collide with the seconds or gauges.
 6. Every setting in §6 works.
 7. On the real watch: readable at a glance, always-on face visible while worn, all eight slots show real data after a sync.
+8. Rotate all 16 choices through all eight positions. Check the widest values, placement, empty slots and press targets. Verify a duplicate selection, reopening the menu, invalid property fallback, and resetting only the eight slot properties.

@@ -36,6 +36,7 @@ class SpokeView extends WatchUi.WatchFace {
     }
 
     function loadSettings() as Void {
+        slots.loadSettings(data);
         var index = Properties.getValue("AccentColor");
         accent = index >= 0 && index < COLORS.size() ? COLORS[index] : COLORS[0];
         hoursStyle = Properties.getValue("HoursStyle");

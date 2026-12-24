@@ -1,10 +1,13 @@
 import Toybox.Activity;
 import Toybox.ActivityMonitor;
+import Toybox.Complications;
+import Toybox.Lang;
 import Toybox.Math;
 import Toybox.SensorHistory;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.UserProfile;
 import Toybox.Weather;
 
 class SpokeData {
@@ -24,6 +27,28 @@ class SpokeData {
     var bodyText = "--";
     var nextIsRise = null;
     var sunTime = "--:--";
+    var restingText = "--";
+    var stressText = "--";
+    var weeklyText = "--";
+    var distanceText = "--";
+    var floorsText = "--";
+    var caloriesText = "--";
+
+    private var needResting = false;
+    private var runId;
+    private var distanceUnits;
+    private var lastDistance;
+    private var lastStress;
+    private var lastFloors;
+    private var lastCalories;
+
+    function configureExtras(resting, weeklyId) as Void {
+        if (needResting != resting || runId != weeklyId) {
+            needResting = resting;
+            runId = weeklyId;
+            lastMinute = null;
+        }
+    }
 
     private var lastSecond = null;
     private var lastMinute = null;
@@ -46,7 +71,9 @@ class SpokeData {
         var count = settings.notificationCount;
         notifications = count == null ? 0 : count;
         var minute = stamp / 60;
-        if (force || minute != lastMinute || use24 != settings.is24Hour ||
+        var unitsChanged = distanceUnits != settings.distanceUnits;
+        distanceUnits = settings.distanceUnits;
+        if (force || unitsChanged || minute != lastMinute || use24 != settings.is24Hour ||
                 lastUnits != settings.temperatureUnits) {
             lastMinute = minute;
             use24 = settings.is24Hour;
@@ -60,9 +87,30 @@ class SpokeData {
             battery = stats == null ? null : stats.battery;
             batteryText = battery == null ? "--" : Math.round(battery).toNumber().toString() + "%";
             readBody();
+            readExtras();
         }
 
         var info = ActivityMonitor.getInfo();
+        var cm = info == null ? null : info.distance;
+        if (unitsChanged || cm != lastDistance) {
+            lastDistance = cm;
+            distanceText = formatDistance(cm == null ? null : cm / 100.0, distanceUnits);
+        }
+        var stress = info != null && info has :stressScore ? info.stressScore : null;
+        if (stress != lastStress) {
+            lastStress = stress;
+            stressText = stress != null && stress <= 100 ? countText(stress) : "--";
+        }
+        var floors = info == null ? null : info.floorsClimbed;
+        if (floors != lastFloors) {
+            lastFloors = floors;
+            floorsText = countText(floors);
+        }
+        var calories = info == null ? null : info.calories;
+        if (calories != lastCalories) {
+            lastCalories = calories;
+            caloriesText = countText(calories);
+        }
         updateRecovery(info == null ? null : info.timeToRecovery);
         var steps = info == null ? null : info.steps;
         var goal = info == null ? null : info.stepGoal;
@@ -72,9 +120,46 @@ class SpokeData {
         }
         if (steps != lastSteps) {
             lastSteps = steps;
-            stepsText = steps == null ? "--" : steps.toString();
+            stepsText = countText(steps);
         }
         readHeart(stamp, force);
+    }
+
+    static function countText(value) {
+        if (value == null || value < 0) { return "--"; }
+        return value > 999999 ? "999k+" : value.toString();
+    }
+
+    static function formatDistance(meters, units) {
+        if (meters == null || meters < 0) { return "--"; }
+        var miles = units == System.UNIT_STATUTE;
+        var value = meters / (miles ? 1609.344 : 1000.0);
+        var suffix = miles ? "mi" : "km";
+        if (value >= 9999.5) { return "9999+" + suffix; }
+        return value.format(value < 99.95 ? "%.1f" : "%.0f") + suffix;
+    }
+
+    // Profile and complication reads are shared by duplicate slots.
+    private function readExtras() as Void {
+        restingText = "--";
+        if (needResting) {
+            var profile = UserProfile.getProfile();
+            var bpm = profile == null ? null : profile.restingHeartRate;
+            if (validHeart(bpm)) { restingText = bpm.toString(); }
+        }
+        weeklyText = "--";
+        if (runId != null) {
+            try {
+                var run = Complications.getComplication(runId);
+                var meters = run == null ? null : run.value;
+                if (meters instanceof Float || meters instanceof Number) {
+                    weeklyText = formatDistance(meters, distanceUnits);
+                }
+            } catch (e instanceof Lang.Exception) {
+                // A complication can disappear after startup.
+                weeklyText = "--";
+            }
+        }
     }
 
     // ActivityMonitor.Info supplies whole hours. The complication is for navigation only.

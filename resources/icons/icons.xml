@@ -9,6 +9,12 @@
     <bitmap id="Storm" filename="Storm.svg"/>
     <bitmap id="Steps" filename="Steps.svg"/>
     <bitmap id="Recovery" filename="Recovery.svg"/>
+    <bitmap id="Resting" filename="Resting.svg"/>
+    <bitmap id="Stress" filename="Stress.svg"/>
+    <bitmap id="WeeklyRun" filename="WeeklyRun.svg"/>
+    <bitmap id="TodayDistance" filename="TodayDistance.svg"/>
+    <bitmap id="Floors" filename="Floors.svg"/>
+    <bitmap id="Calories" filename="Calories.svg"/>
     <bitmap id="Heart" filename="Heart.svg"/>
     <bitmap id="Energy" filename="Energy.svg"/>
     <bitmap id="Sunrise" filename="Sunrise.svg"/>

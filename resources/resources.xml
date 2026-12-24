@@ -11,5 +11,23 @@
     <string id="Accent">Accent</string>
     <string id="White">White</string>
     <string id="SecondsTitle">Show seconds</string>
+    <string id="SlotsTitle">Slots</string>
+    <string id="ResetSlots">Reset slots</string>
+    <string id="FieldDayDate">Day and date</string>
+    <string id="FieldWeather">Weather</string>
+    <string id="FieldNotifications">Notifications</string>
+    <string id="FieldSteps">Steps</string>
+    <string id="FieldWatchBattery">Watch battery</string>
+    <string id="FieldHeartRate">Heart rate</string>
+    <string id="FieldBodyBattery">Body Battery</string>
+    <string id="FieldSunEvent">Sunrise / sunset</string>
+    <string id="FieldRecovery">Recovery time</string>
+    <string id="FieldResting">Resting heart rate</string>
+    <string id="FieldStress">Stress</string>
+    <string id="FieldWeeklyRun">Weekly running distance</string>
+    <string id="FieldTodayDistance">Distance today</string>
+    <string id="FieldFloors">Floors climbed</string>
+    <string id="FieldCalories">Calories</string>
+    <string id="FieldEmpty">Empty</string>
     <bitmap id="LauncherIcon" filename="spoke.svg"/>
 </resources>

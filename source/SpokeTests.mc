@@ -10,6 +10,134 @@ import Toybox.WatchUi;
 
 // Run No Evil excludes these checks from the normal watch face build.
 (:test)
+function testSlotPicker(logger as Test.Logger) as Boolean {
+    var saved = [] as Array<Number>;
+    var labels = SlotConfig.labels();
+    Test.assertEqual(16, labels.size());
+    var menu = new SpokeSlotMenu();
+    var root = new SpokeSettingsMenu();
+    Test.assertEqual(:slots, root.getItem(3).getId());
+    Test.assertEqual(:resetSlots, menu.getItem(8).getId());
+    var previousColor = Properties.getValue("AccentColor");
+    for (var i = 0; i < 8; i++) {
+        saved.add(Properties.getValue(SlotConfig.KEYS[i]) as Number);
+        Test.assertEqual(SlotConfig.TIMES[i], menu.getItem(i).getLabel());
+    }
+    try {
+        for (var n = 0; n < 8; n++) {
+            Properties.setValue(SlotConfig.KEYS[n], n % 2 == 0 ? -1 : labels.size());
+        }
+        menu = new SpokeSlotMenu();
+        for (var j = 0; j < 8; j++) {
+            Test.assertEqual(WatchUi.loadResource(labels[SlotConfig.DEFAULTS[j]]), menu.getItem(j).getSubLabel());
+            SpokeSettingsDelegate.save(menu.getItem(j), RESTING + (j % 7));
+        }
+        menu = new SpokeSlotMenu();
+        for (var k = 0; k < 8; k++) {
+            Test.assertEqual(WatchUi.loadResource(labels[RESTING + (k % 7)]), menu.getItem(k).getSubLabel());
+        }
+        var data = new SpokeData();
+        var slots = new SpokeSlots();
+        var r = System.getDeviceSettings().screenWidth / 2;
+        slots.layout(r);
+        slots.loadSettings(data);
+        data.refresh(true);
+        Test.assert(slots.targetAt(r, 1, true) == null);
+        Test.assertEqual(Complications.COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE, slots.targetAt(r+164, r, true).getType());
+        menu.restoreDefaults();
+        slots.loadSettings(data);
+        Test.assertEqual(Complications.COMPLICATION_TYPE_DATE, slots.targetAt(r, 1, true).getType());
+        for (var p = 0; p < 8; p++) {
+            Test.assertEqual(SlotConfig.DEFAULTS[p], Properties.getValue(SlotConfig.KEYS[p]));
+            Test.assertEqual(WatchUi.loadResource(labels[SlotConfig.DEFAULTS[p]]), menu.getItem(p).getSubLabel());
+        }
+        Test.assertEqual(previousColor, Properties.getValue("AccentColor"));
+    } finally {
+        for (var s = 0; s < 8; s++) {
+            Properties.setValue(SlotConfig.KEYS[s], saved[s]);
+        }
+        Application.getApp().onSettingsChanged();
+    }
+    return true;
+}
+
+(:test)
+function testSlotUnits(logger as Test.Logger) as Boolean {
+    Test.assertEqual("--", SpokeData.formatDistance(null, System.UNIT_METRIC));
+    Test.assertEqual("0.0km", SpokeData.formatDistance(0, System.UNIT_METRIC));
+    Test.assertEqual("12.3km", SpokeData.formatDistance(12300, System.UNIT_METRIC));
+    Test.assertEqual("1.0mi", SpokeData.formatDistance(1609.344, System.UNIT_STATUTE));
+    Test.assertEqual("125km", SpokeData.formatDistance(125000, System.UNIT_METRIC));
+    Test.assertEqual("9999+km", SpokeData.formatDistance(10000000, System.UNIT_METRIC));
+    Test.assertEqual("--", SpokeData.countText(null));
+    Test.assertEqual("0", SpokeData.countText(0));
+    Test.assertEqual("999k+", SpokeData.countText(1000000));
+    return true;
+}
+
+(:test)
+function testEverySlot(logger as Test.Logger) as Boolean {
+    var settings = System.getDeviceSettings();
+    var buffer = Graphics.createBufferedBitmap({
+        :width => settings.screenWidth, :height => settings.screenHeight
+    });
+    var dc = (buffer.get() as Graphics.BufferedBitmap).getDc();
+    var r = dc.getWidth() / 2;
+    var slots = new SpokeSlots();
+    slots.layout(r);
+    var d = new SpokeData();
+    d.weekday = "WED";
+    d.day = "28";
+    d.temperature = "-100°";
+    d.condition = Toybox.Weather.CONDITION_CLEAR;
+    d.notifications = 999999;
+    d.stepsText = "999999";
+    d.battery = 100;
+    d.batteryText = "100%";
+    d.heartText = "255";
+    d.body = 100;
+    d.bodyText = "100";
+    d.sunTime = "23:58";
+    d.nextIsRise = false;
+    d.recoveryText = "999h";
+    d.restingText = "100";
+    d.stressText = "100";
+    d.weeklyText = "9999+km";
+    d.distanceText = "99.9mi";
+    d.caloriesText = "999999";
+    d.floorsText = "999999";
+    var values = ["28", "-100°", "999999", "999k+", "100%", "255", "100", "23:58",
+                  "999h", "9999+km", "9999+mi", "99.9mi", "99.9km", "--", "--:--"];
+    for (var v = 0; v < values.size(); v++) {
+        for (var size = 0; size < 2; size++) {
+            var face = slots.valueFace(dc, values[v], size == 1);
+            var w = dc.getTextWidthInPixels(values[v], face);
+            var h = dc.getFontHeight(face);
+            Test.assert(w <= (size == 1 ? 68 : 60) && h <= 24);
+        }
+    }
+    var expected = [null, null, Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT,
+        null, null, null, null, null, null, null, Complications.COMPLICATION_TYPE_STRESS,
+        Complications.COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE, null,
+        Complications.COMPLICATION_TYPE_FLOORS_CLIMBED, Complications.COMPLICATION_TYPE_CALORIES, null];
+    for (var f = 0; f <= EMPTY; f++) {
+        var fields = [] as Array<Number>;
+        for (var j = 0; j < 8; j++) {
+            fields.add((f + j) % (EMPTY + 1));
+        }
+        slots.applyFields(fields, d);
+        slots.draw(dc, d, 0xFFAA00);
+        var id = slots.targetAt(r, 1, false);
+        if (expected[f] != null) {
+            Test.assertEqual(expected[f], id.getType());
+        } else if (f == EMPTY || f == RESTING || f == TODAY_DISTANCE) {
+            Test.assert(id == null);
+        }
+    }
+    return true;
+}
+
+(:test)
 function testSpokeRecovery(logger as Test.Logger) as Boolean {
     var data = new SpokeData();
     data.updateRecovery(null);
